@@ -1,0 +1,35 @@
+name: Check published APK installation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/install-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download released APK
+        run: curl --fail --location --retry 3 -o app.apk https://github.com/JefryMM502/Record-Android/releases/download/v1.1.0/Mis-grabaciones.apk
+      - name: Inspect APK
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging app.apk | head -n 12
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and start on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install app.apk
+            adb shell am start -W -n com.jefrymm.recordandroid/.MainActivity
+            adb shell dumpsys package com.jefrymm.recordandroid | grep -E 'versionName=|versionCode='
