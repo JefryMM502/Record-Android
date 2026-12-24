@@ -36,7 +36,7 @@ public class RecorderService extends AccessibilityService {
     private WindowManager.LayoutParams params;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private JSONArray events;
-    private boolean recording, playing, expanded;
+    private boolean recording, playing, expanded, panelAttached;
     private long lastTime;
     private int lastScrollY = -1, generation;
 
@@ -44,6 +44,7 @@ public class RecorderService extends AccessibilityService {
         instance = this;
         windows = (WindowManager) getSystemService(WINDOW_SERVICE);
         createOverlay();
+        if (getSharedPreferences("data", 0).getBoolean("bubble_hidden", false)) detachOverlay();
         KeepAliveService.start(this);
     }
     private Button button(String text) {
@@ -58,6 +59,7 @@ public class RecorderService extends AccessibilityService {
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.LEFT; params.x = dp(12); params.y = dp(150);
         windows.addView(panel, params);
+        panelAttached = true;
         bubble.setOnTouchListener(new View.OnTouchListener() {
             float x, y; int startX, startY; boolean moved;
             public boolean onTouch(View v, MotionEvent e) {
@@ -75,6 +77,21 @@ public class RecorderService extends AccessibilityService {
         addMenu(recording ? "■ Guardar" : "● Grabar", () -> { if (recording) stopRecording(); else startRecording(); });
         addMenu(playing ? "■ Detener" : "▶ Reproducir última", () -> { if (playing) stopPlayback(); else playLast(); });
         addMenu("☰ Grabaciones", () -> { Intent i = new Intent(this, MainActivity.class); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); });
+        addMenu("✕ Ocultar burbuja", this::hideOverlay);
+    }
+    private void detachOverlay() {
+        if (panelAttached) { windows.removeViewImmediate(panel); panelAttached=false; }
+    }
+    void hideOverlay() {
+        if (recording) stopRecording();
+        if (playing) stopPlayback();
+        getSharedPreferences("data",0).edit().putBoolean("bubble_hidden",true).apply();
+        detachOverlay();
+        Toast.makeText(this,"Burbuja oculta. Abre Mis grabaciones para volver a mostrarla.",Toast.LENGTH_LONG).show();
+    }
+    void showOverlay() {
+        getSharedPreferences("data",0).edit().putBoolean("bubble_hidden",false).apply();
+        if (!panelAttached && panel!=null) { windows.addView(panel,params); panelAttached=true; }
     }
     private void addMenu(String title, Runnable action) {
         Button b=button(title); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(190),dp(48)); p.topMargin=dp(4); panel.addView(b,p);
@@ -147,5 +164,5 @@ public class RecorderService extends AccessibilityService {
     }
     void stopPlayback() { playing=false; generation++; if(bubble!=null && !recording) bubble.setText("●"); }
     @Override public void onInterrupt() { stopPlayback(); }
-    @Override public void onDestroy() { stopPlayback(); recording=false; if(panel!=null) windows.removeView(panel); instance=null; stopService(new Intent(this, KeepAliveService.class)); super.onDestroy(); }
+    @Override public void onDestroy() { stopPlayback(); recording=false; detachOverlay(); instance=null; stopService(new Intent(this, KeepAliveService.class)); super.onDestroy(); }
 }

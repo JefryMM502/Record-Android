@@ -32,7 +32,8 @@ public class MainActivity extends Activity {
     int reconnectAttempts;
     final Runnable reconnect = new Runnable() {
         @Override public void run() {
-            if (RecorderService.instance != null || !serviceEnabled()) { render(); return; }
+            if (RecorderService.instance != null) { RecorderService.instance.showOverlay(); render(); return; }
+            if (!serviceEnabled()) { render(); return; }
             reconnectAttempts++;
             render();
             if (reconnectAttempts < 5) handler.postDelayed(this, 1000);
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
     @Override public void onResume() {
         super.onResume(); reconnectAttempts=0; render();
         if (RecorderService.instance!=null) {
+            RecorderService.instance.showOverlay();
             KeepAliveService.start(this);
             if (Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
                     && !getPreferences(0).getBoolean("notificationsAsked",false)) {
@@ -72,7 +74,7 @@ public class MainActivity extends Activity {
         if (authorized && !enabled && reconnectAttempts>=5) statusText="○ El servicio está detenido. Revisa los ajustes de accesibilidad.";
         TextView status=text(statusText,16); status.setTextColor(enabled ? 0xff19754b : 0xff994f00); root.addView(status);
         if (!enabled) root.addView(button(authorized ? "Abrir ajustes de accesibilidad" : "Activar accesibilidad", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        TextView instructions=text(enabled ? "Abre otra app y usa la burbuja para grabar o reproducir. La notificación mantiene el control disponible en segundo plano." : "1. Activa ‘Mis grabaciones’ en Accesibilidad.\n2. Abre otra app y toca la burbuja → Grabar.\n3. Realiza las acciones y toca Guardar.\n4. Reproduce desde la burbuja o esta lista.",15); instructions.setPadding(0,dp(12),0,dp(12)); root.addView(instructions);
+        TextView instructions=text(enabled ? "Abre otra app y usa la burbuja para grabar o reproducir. Para ocultarla, toca la burbuja y elige ‘Ocultar burbuja’; vuelve a abrir esta app para mostrarla." : "1. Activa ‘Mis grabaciones’ en Accesibilidad.\n2. Abre otra app y toca la burbuja → Grabar.\n3. Realiza las acciones y toca Guardar.\n4. Reproduce desde la burbuja o esta lista.",15); instructions.setPadding(0,dp(12),0,dp(12)); root.addView(instructions);
         TextView note=text("Android solo permite registrar pulsaciones y desplazamientos que cada app exponga a accesibilidad. Algunos gestos, juegos, teclados y aplicaciones pueden no funcionar. No se graba texto, contraseñas ni vídeo. Mantén la misma orientación y tamaño de pantalla al reproducir.",14); note.setPadding(0,0,0,dp(12)); root.addView(note);
         root.addView(button("Configuración de reproducción",this::settings));
         TextView heading=text("Grabaciones",21); heading.setTypeface(null,1); heading.setPadding(0,dp(20),0,dp(8)); root.addView(heading);
