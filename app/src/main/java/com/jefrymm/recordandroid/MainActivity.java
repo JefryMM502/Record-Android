@@ -2,9 +2,7 @@ package com.jefrymm.recordandroid;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -32,8 +30,6 @@ public class MainActivity extends Activity {
     final Runnable reconnect = new Runnable() {
         @Override public void run() {
             if (RecorderService.instance != null || !serviceEnabled()) { render(); return; }
-            try { AccessibilityService.requestRebind(new ComponentName(MainActivity.this, RecorderService.class)); }
-            catch (SecurityException ignored) { }
             reconnectAttempts++;
             render();
             if (reconnectAttempts < 5) handler.postDelayed(this, 1000);
@@ -59,11 +55,11 @@ public class MainActivity extends Activity {
         TextView intro=text("Automatiza acciones repetitivas con la burbuja flotante.",16); intro.setPadding(0,dp(8),0,dp(16)); root.addView(intro);
         boolean enabled=RecorderService.instance!=null;
         boolean authorized=serviceEnabled();
-        String statusText=enabled ? "● Servicio activo" : authorized ? "○ Reconectando el servicio de accesibilidad…" : "○ Activa el servicio de accesibilidad para comenzar";
-        if (authorized && !enabled && reconnectAttempts>=5) statusText="○ No se pudo reconectar. Revisa los ajustes de accesibilidad.";
+        String statusText=enabled ? "● Servicio activo" : authorized ? "○ Esperando al servicio de accesibilidad…" : "○ Activa el servicio de accesibilidad para comenzar";
+        if (authorized && !enabled && reconnectAttempts>=5) statusText="○ El servicio está detenido. Revisa los ajustes de accesibilidad.";
         TextView status=text(statusText,16); status.setTextColor(enabled ? 0xff19754b : 0xff994f00); root.addView(status);
         if (!enabled) root.addView(button(authorized ? "Abrir ajustes de accesibilidad" : "Activar accesibilidad", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
-        TextView instructions=text("1. Activa ‘Mis grabaciones’ en Accesibilidad.\n2. Abre otra app y toca la burbuja → Grabar.\n3. Realiza las acciones y toca Guardar.\n4. Reproduce desde la burbuja o esta lista.",15); instructions.setPadding(0,dp(12),0,dp(12)); root.addView(instructions);
+        TextView instructions=text(enabled ? "Abre otra app y usa la burbuja para grabar o reproducir. Evita cerrar Mis grabaciones desde aplicaciones recientes: algunos teléfonos detienen el servicio." : "1. Activa ‘Mis grabaciones’ en Accesibilidad.\n2. Abre otra app y toca la burbuja → Grabar.\n3. Realiza las acciones y toca Guardar.\n4. Reproduce desde la burbuja o esta lista.",15); instructions.setPadding(0,dp(12),0,dp(12)); root.addView(instructions);
         TextView note=text("Android solo permite registrar pulsaciones y desplazamientos que cada app exponga a accesibilidad. Algunos gestos, juegos, teclados y aplicaciones pueden no funcionar. No se graba texto, contraseñas ni vídeo. Mantén la misma orientación y tamaño de pantalla al reproducir.",14); note.setPadding(0,0,0,dp(12)); root.addView(note);
         root.addView(button("Configuración de reproducción",this::settings));
         TextView heading=text("Grabaciones",21); heading.setTypeface(null,1); heading.setPadding(0,dp(20),0,dp(8)); root.addView(heading);
