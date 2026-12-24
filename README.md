@@ -15,4 +15,4 @@ El servicio necesita permiso de accesibilidad para observar los eventos y ejecut
 
 ## Compilación
 
-Con JDK 17, Android SDK 35 y Gradle 8.9: `gradle assembleDebug`. El flujo de GitHub Actions compila el APK y lo publica al crear una etiqueta `v*`. El APK usa la firma de depuración generada en el entorno de compilación, por lo que una compilación posterior puede requerir desinstalar la versión anterior si su firma cambia.
+Con JDK 17, Android SDK 35 y Gradle 8.9: `gradle assembleDebug`. El flujo de GitHub Actions compila un APK de lanzamiento firmado y lo publica al crear una etiqueta `v*`. La firma se configura mediante secretos de GitHub Actions; guarda una copia privada de la clave, pues se necesita para publicar actualizaciones compatibles. La versión 1.1.0 usa una firma distinta de la versión 1.0.0 de depuración: si llegaste a instalar esa versión, tendrás que desinstalarla antes (y perderás sus grabaciones). La firma no garantiza que Play Protect acepte un APK distribuido fuera de Google Play.
