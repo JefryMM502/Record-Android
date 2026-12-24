@@ -13,6 +13,8 @@ Android no ofrece a una app normal acceso global a todos los toques de otras app
 
 El servicio necesita permiso de accesibilidad para observar los eventos y ejecutar gestos. No usa Internet ni sube grabaciones.
 
+Desde la versión 1.3, la aplicación intenta mantener la burbuja disponible mediante un servicio en primer plano con una notificación. Android o el fabricante aún pueden detener servicios, especialmente al forzar la detención de la app. El permiso de notificaciones permite mostrar el aviso del servicio.
+
 ## Compilación
 
 Con JDK 17, Android SDK 35 y Gradle 8.9: `gradle assembleDebug`. El flujo de GitHub Actions compila un APK de lanzamiento firmado y lo publica al crear una etiqueta `v*`. La firma se configura mediante secretos de GitHub Actions; guarda una copia privada de la clave, pues se necesita para publicar actualizaciones compatibles. La versión 1.1.0 usa una firma distinta de la versión 1.0.0 de depuración: si llegaste a instalar esa versión, tendrás que desinstalarla antes (y perderás sus grabaciones). La firma no garantiza que Play Protect acepte un APK distribuido fuera de Google Play.

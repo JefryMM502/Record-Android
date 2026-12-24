@@ -44,6 +44,7 @@ public class RecorderService extends AccessibilityService {
         instance = this;
         windows = (WindowManager) getSystemService(WINDOW_SERVICE);
         createOverlay();
+        KeepAliveService.start(this);
     }
     private Button button(String text) {
         Button b = new Button(this); b.setText(text); b.setAllCaps(false); b.setTextColor(Color.WHITE);
@@ -146,5 +147,5 @@ public class RecorderService extends AccessibilityService {
     }
     void stopPlayback() { playing=false; generation++; if(bubble!=null && !recording) bubble.setText("●"); }
     @Override public void onInterrupt() { stopPlayback(); }
-    @Override public void onDestroy() { stopPlayback(); recording=false; if(panel!=null) windows.removeView(panel); instance=null; super.onDestroy(); }
+    @Override public void onDestroy() { stopPlayback(); recording=false; if(panel!=null) windows.removeView(panel); instance=null; stopService(new Intent(this, KeepAliveService.class)); super.onDestroy(); }
 }
