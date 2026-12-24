@@ -2,14 +2,20 @@ package com.jefrymm.recordandroid;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -21,9 +27,30 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     LinearLayout root;
+    final Handler handler = new Handler(Looper.getMainLooper());
+    int reconnectAttempts;
+    final Runnable reconnect = new Runnable() {
+        @Override public void run() {
+            if (RecorderService.instance != null || !serviceEnabled()) { render(); return; }
+            try { AccessibilityService.requestRebind(new ComponentName(MainActivity.this, RecorderService.class)); }
+            catch (SecurityException ignored) { }
+            reconnectAttempts++;
+            render();
+            if (reconnectAttempts < 5) handler.postDelayed(this, 1000);
+        }
+    };
     int dp(int n) { return (int)(n*getResources().getDisplayMetrics().density+.5f); }
     @Override public void onCreate(Bundle state) { super.onCreate(state); }
-    @Override public void onResume() { super.onResume(); render(); }
+    @Override public void onResume() { super.onResume(); reconnectAttempts=0; render(); if (RecorderService.instance==null && serviceEnabled()) handler.post(reconnect); }
+    @Override public void onPause() { handler.removeCallbacks(reconnect); super.onPause(); }
+    boolean serviceEnabled() {
+        AccessibilityManager manager=(AccessibilityManager)getSystemService(ACCESSIBILITY_SERVICE);
+        for (AccessibilityServiceInfo info : manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (getPackageName().equals(info.getResolveInfo().serviceInfo.packageName)
+                    && RecorderService.class.getName().equals(info.getResolveInfo().serviceInfo.name)) return true;
+        }
+        return false;
+    }
     TextView text(String value, int size) { TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(0xff20243a); return t; }
     Button button(String label, Runnable action) { Button b=new Button(this); b.setText(label); b.setAllCaps(false); b.setOnClickListener(v -> action.run()); return b; }
     void render() {
@@ -31,8 +58,11 @@ public class MainActivity extends Activity {
         TextView title=text("Mis grabaciones",28); title.setTypeface(null,1); root.addView(title);
         TextView intro=text("Automatiza acciones repetitivas con la burbuja flotante.",16); intro.setPadding(0,dp(8),0,dp(16)); root.addView(intro);
         boolean enabled=RecorderService.instance!=null;
-        TextView status=text(enabled ? "● Servicio activo" : "○ Activa el servicio de accesibilidad para comenzar",16); status.setTextColor(enabled ? 0xff19754b : 0xff994f00); root.addView(status);
-        root.addView(button(enabled ? "Abrir ajustes de accesibilidad" : "Activar accesibilidad", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+        boolean authorized=serviceEnabled();
+        String statusText=enabled ? "● Servicio activo" : authorized ? "○ Reconectando el servicio de accesibilidad…" : "○ Activa el servicio de accesibilidad para comenzar";
+        if (authorized && !enabled && reconnectAttempts>=5) statusText="○ No se pudo reconectar. Revisa los ajustes de accesibilidad.";
+        TextView status=text(statusText,16); status.setTextColor(enabled ? 0xff19754b : 0xff994f00); root.addView(status);
+        if (!enabled) root.addView(button(authorized ? "Abrir ajustes de accesibilidad" : "Activar accesibilidad", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
         TextView instructions=text("1. Activa ‘Mis grabaciones’ en Accesibilidad.\n2. Abre otra app y toca la burbuja → Grabar.\n3. Realiza las acciones y toca Guardar.\n4. Reproduce desde la burbuja o esta lista.",15); instructions.setPadding(0,dp(12),0,dp(12)); root.addView(instructions);
         TextView note=text("Android solo permite registrar pulsaciones y desplazamientos que cada app exponga a accesibilidad. Algunos gestos, juegos, teclados y aplicaciones pueden no funcionar. No se graba texto, contraseñas ni vídeo. Mantén la misma orientación y tamaño de pantalla al reproducir.",14); note.setPadding(0,0,0,dp(12)); root.addView(note);
         root.addView(button("Configuración de reproducción",this::settings));
